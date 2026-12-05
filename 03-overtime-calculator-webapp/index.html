@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overtime Pay Calculator (Indonesia, PP 35/2021)</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#0f6e56; --warn:#b54708; --line:#e3e6eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:980px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  label { display:block; font-weight:600; font-size:.9rem; margin:12px 0 4px; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:1rem; }
+  button { margin-top:16px; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:11px 16px; font-size:1rem; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .result { font-size:1.8rem; font-weight:700; color:var(--accent); margin:8px 0; }
+  .warn { color:var(--warn); font-size:.9rem; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; margin-top:8px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .note { color:var(--muted); font-size:.85rem; margin-top:24px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Overtime Pay Calculator</h1>
+  <p class="sub">Calculates overtime pay under Indonesian Government Regulation (PP) 35/2021, Article 31 to 32. Demo project.</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="in-h">
+      <h2 id="in-h" style="font-size:1.1rem;margin:0">Input</h2>
+      <label for="name">Employee name</label>
+      <input id="name" type="text" placeholder="e.g. Budi Santoso">
+
+      <label for="wage">Monthly wage (base + fixed allowances), IDR</label>
+      <input id="wage" type="text" inputmode="numeric" placeholder="e.g. 5.000.000">
+
+      <label for="pattern">Work pattern</label>
+      <select id="pattern">
+        <option value="5">5 working days, 40 hours/week</option>
+        <option value="6">6 working days, 40 hours/week</option>
+      </select>
+
+      <label for="day">Overtime day type</label>
+      <select id="day">
+        <option value="work">Regular working day</option>
+        <option value="rest">Weekly rest day or public holiday</option>
+      </select>
+
+      <label for="hours">Overtime hours (whole hours)</label>
+      <input id="hours" type="number" min="1" max="12" step="1" value="2">
+
+      <button id="calc" type="button">Calculate</button>
+      <button id="add" type="button" class="secondary">Add to recap</button>
+      <div id="err" class="warn" role="alert"></div>
+    </section>
+
+    <section class="card" aria-labelledby="out-h">
+      <h2 id="out-h" style="font-size:1.1rem;margin:0">Result</h2>
+      <div class="result" id="total">Rp 0</div>
+      <div id="hourly" style="color:var(--muted)"></div>
+      <table aria-label="Hour by hour breakdown">
+        <thead><tr><th>Hour</th><th class="num">Multiplier</th><th class="num">Pay</th></tr></thead>
+        <tbody id="breakdown"></tbody>
+      </table>
+      <div id="limit" class="warn"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:20px" aria-labelledby="recap-h">
+    <h2 id="recap-h" style="font-size:1.1rem;margin:0">Recap</h2>
+    <table>
+      <thead><tr><th>Employee</th><th>Day type</th><th class="num">Hours</th><th class="num">Pay</th></tr></thead>
+      <tbody id="recap"></tbody>
+      <tfoot><tr><th colspan="3">Total</th><th class="num" id="recapTotal">Rp 0</th></tr></tfoot>
+    </table>
+    <button id="csv" type="button" class="secondary">Download CSV</button>
+  </section>
+
+  <p class="note">Rules applied. Hourly wage is 1/173 of monthly wage. Working day overtime pays 1.5x for the first hour and 2x for each following hour. Rest day or holiday overtime pays 2x for hours 1 to 8, 3x for hour 9, 4x for hours 10 to 11 on a 5 day pattern, and 2x for hours 1 to 7, 3x for hour 8, 4x for hours 9 to 11 on a 6 day pattern. This tool does not cover the shortest working day rule, special sectors, or tax. Verify against current regulation and company policy before payroll use.</p>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
+  const recap = [];
+
+  function parseWage(text) {
+    const digits = String(text).replace(/[^0-9]/g, "");
+    return digits ? Number(digits) : NaN;
+  }
+
+  // Returns multiplier for the h-th overtime hour (1-based), or null if not regulated.
+  function multiplier(h, dayType, pattern) {
+    if (dayType === "work") return h === 1 ? 1.5 : 2;
+    const twoUntil = pattern === "5" ? 8 : 7;
+    if (h <= twoUntil) return 2;
+    if (h === twoUntil + 1) return 3;
+    if (h <= 11) return 4;
+    return null;
+  }
+
+  function compute() {
+    const wage = parseWage($("wage").value);
+    const hours = Number($("hours").value);
+    const dayType = $("day").value;
+    const pattern = $("pattern").value;
+    $("err").textContent = "";
+    if (!Number.isFinite(wage) || wage <= 0) { $("err").textContent = "Enter a valid monthly wage."; return null; }
+    if (!Number.isInteger(hours) || hours < 1 || hours > 12) { $("err").textContent = "Overtime hours must be a whole number from 1 to 12."; return null; }
+
+    const hourly = wage / 173;
+    const rows = [];
+    let total = 0;
+    for (let h = 1; h <= hours; h++) {
+      const m = multiplier(h, dayType, pattern);
+      if (m === null) { rows.push({ h, m: null, pay: 0 }); continue; }
+      const pay = hourly * m;
+      total += pay;
+      rows.push({ h, m, pay });
+    }
+    return { name: $("name").value.trim() || "(no name)", wage, hours, dayType, pattern, hourly, rows, total };
+  }
+
+  function render(r) {
+    $("total").textContent = fmt(r.total);
+    $("hourly").textContent = "Hourly wage " + fmt(r.hourly);
+    const tb = $("breakdown");
+    tb.innerHTML = "";
+    r.rows.forEach((row) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>Hour " + row.h + "</td><td class='num'>" + (row.m === null ? "not regulated" : row.m + "x") +
+        "</td><td class='num'>" + fmt(row.pay) + "</td>";
+      tb.appendChild(tr);
+    });
+    const msgs = [];
+    if (r.dayType === "work" && r.hours > 4) msgs.push("PP 35/2021 limits overtime to 4 hours per day. Review the schedule.");
+    if (r.rows.some((x) => x.m === null)) msgs.push("Hours beyond the 11th are not covered by the multiplier table and are counted as 0.");
+    $("limit").textContent = msgs.join(" ");
+  }
+
+  function renderRecap() {
+    const tb = $("recap");
+    tb.innerHTML = "";
+    let sum = 0;
+    recap.forEach((r) => {
+      sum += r.total;
+      const tr = document.createElement("tr");
+      const name = document.createElement("td"); name.textContent = r.name; // textContent prevents HTML injection
+      tr.appendChild(name);
+      tr.insertAdjacentHTML("beforeend", "<td>" + (r.dayType === "work" ? "Working day" : "Rest day/holiday") +
+        "</td><td class='num'>" + r.hours + "</td><td class='num'>" + fmt(r.total) + "</td>");
+      tb.appendChild(tr);
+    });
+    $("recapTotal").textContent = fmt(sum);
+  }
+
+  $("wage").addEventListener("input", (e) => {
+    const n = parseWage(e.target.value);
+    e.target.value = Number.isFinite(n) ? n.toLocaleString("id-ID") : "";
+  });
+  $("calc").addEventListener("click", () => { const r = compute(); if (r) render(r); });
+  $("add").addEventListener("click", () => { const r = compute(); if (r) { render(r); recap.push(r); renderRecap(); } });
+  $("csv").addEventListener("click", () => {
+    const esc = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+    const lines = [["Employee", "Day type", "Hours", "Pay (IDR)"].map(esc).join(",")];
+    recap.forEach((r) => lines.push([r.name, r.dayType, r.hours, Math.round(r.total)].map(esc).join(",")));
+    const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "overtime-recap.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // expose for tests
+  window.__overtime = { multiplier, parseWage };
+})();
+</script>
+</body>
+</html>

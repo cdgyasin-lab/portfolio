@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yasin | HR Tech and Automation Developer</title>
+<meta name="description" content="HR professional and developer building Google Sheets automation, web scrapers, landing pages, and small web apps.">
+<style>
+  :root { --ink:#16202c; --muted:#5a6577; --bg:#fbfaf7; --card:#fff; --accent:#0f6e56; --accent-soft:#e3f2ec; --line:#e7e4dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; color:var(--ink); background:var(--bg); line-height:1.55; }
+  a { color:var(--accent); }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 22px; }
+  header { padding:72px 0 48px; }
+  .tag { display:inline-block; background:var(--accent-soft); color:var(--accent); font-weight:600; font-size:.85rem; padding:4px 10px; border-radius:99px; }
+  h1 { font-size:clamp(2rem,4.5vw,3.1rem); line-height:1.15; margin:16px 0 12px; letter-spacing:-.02em; }
+  .lead { font-size:1.15rem; color:var(--muted); max-width:640px; }
+  .cta { display:inline-block; margin-top:22px; background:var(--accent); color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; }
+  section { padding:40px 0; }
+  h2 { font-size:1.5rem; margin:0 0 18px; }
+  .services { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .projects { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
+  @media (max-width:860px){ .services{ grid-template-columns:repeat(2,1fr);} .projects{ grid-template-columns:1fr; } }
+  @media (max-width:480px){ .services{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card h3 { margin:0 0 6px; font-size:1.08rem; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .stack { margin-top:12px; display:flex; flex-wrap:wrap; gap:6px; }
+  .stack span { font-size:.78rem; border:1px solid var(--line); border-radius:6px; padding:2px 8px; color:var(--muted); }
+  .label { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); font-weight:700; }
+  .about { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; }
+  @media (max-width:860px){ .about{ grid-template-columns:1fr; } }
+  ul.clean { padding-left:18px; margin:0; color:var(--muted); }
+  footer { padding:40px 0 60px; color:var(--muted); font-size:.9rem; border-top:1px solid var(--line); margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="tag">HR Tech · Automation · Small Web Apps</span>
+    <h1>I build practical tools that save HR and operations teams hours every week.</h1>
+    <p class="lead">HR practitioner with an MSc in Human Resource Management from the University of Edinburgh. I combine HR process knowledge with code to automate spreadsheets, collect data, and ship small web apps that people actually use.</p>
+    <a class="cta" href="#contact">Discuss your project</a>
+  </header>
+
+  <section aria-labelledby="svc">
+    <h2 id="svc">Services</h2>
+    <div class="services">
+      <div class="card"><h3>Google Sheets automation</h3><p>Apps Script, Google Forms workflows, email notifications, automatic reports.</p></div>
+      <div class="card"><h3>Web scraping and data</h3><p>Polite, robots.txt aware scrapers in Python with clean CSV and Excel output.</p></div>
+      <div class="card"><h3>Landing pages</h3><p>Fast, responsive, accessible pages in HTML, CSS, and JavaScript.</p></div>
+      <div class="card"><h3>Small web apps</h3><p>Calculators, dashboards, and internal tools, especially for HR.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="work">
+    <h2 id="work">Demo projects</h2>
+    <div class="projects">
+      <article class="card">
+        <div class="label">Google Sheets · HR</div>
+        <h3>Leave Request Automation</h3>
+        <p>Form-to-sheet leave workflow with working day calculation, manager approval dropdown, email notifications, balance tracking, and monthly summary.</p>
+        <div class="stack"><span>Apps Script</span><span>Google Forms</span><span>MailApp</span></div>
+        <p style="margin-top:10px"><a href="01-leave-request-gsheets/">View code and setup</a></p>
+      </article>
+      <article class="card">
+        <div class="label">Python · Data</div>
+        <h3>Polite Web Scraper to Excel</h3>
+        <p>Robots.txt check, request delay, error handling for 403 and 429, and export to CSV and Excel.</p>
+        <div class="stack"><span>Python</span><span>requests</span><span>BeautifulSoup</span><span>pandas</span></div>
+        <p style="margin-top:10px"><a href="02-web-scraper-python/">View code</a></p>
+      </article>
+      <article class="card">
+        <div class="label">Web app · HR</div>
+        <h3>Overtime Pay Calculator (Indonesia)</h3>
+        <p>Calculates overtime pay under PP 35/2021 with an hour by hour breakdown, daily limit warning, team recap, and CSV export.</p>
+        <div class="stack"><span>HTML</span><span>CSS</span><span>JavaScript</span></div>
+        <p style="margin-top:10px"><a href="03-overtime-calculator-webapp/index.html">Open live demo</a></p>
+      </article>
+      <article class="card">
+        <div class="label">Landing page</div>
+        <h3>This portfolio page</h3>
+        <p>Single file, responsive, no framework, loads instantly. The same approach I use for client landing pages.</p>
+        <div class="stack"><span>HTML</span><span>CSS</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="about">
+    <h2 id="about">How I work</h2>
+    <div class="about">
+      <div class="card">
+        <ul class="clean">
+          <li>I confirm requirements and acceptance criteria in writing before starting.</li>
+          <li>Every delivery includes a README so your team can run and maintain it.</li>
+          <li>Each deliverable goes through a separate testing pass before handover.</li>
+          <li>I use AI-assisted development tools and review all code myself. If your project prohibits AI tools, tell me up front.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Background</h3>
+        <p>MSc Human Resource Management, University of Edinburgh Business School. Hands-on experience in HR practice and competency development. Based in East Java, Indonesia (UTC+7). Working in English and Indonesian.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer id="contact">
+    <strong>Contact</strong><br>
+    Reach me through my freelance platform profile.
+  </footer>
+</div>
+</body>
+</html>
