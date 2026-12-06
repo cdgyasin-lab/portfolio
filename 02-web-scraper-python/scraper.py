@@ -21,8 +21,9 @@ import requests
 from bs4 import BeautifulSoup
 
 BASE = "https://books.toscrape.com/"
-USER_AGENT = "PortfolioDemoScraper/1.0 (contact: your-email@example.com)"
+USER_AGENT = "PortfolioDemoScraper/1.0 (+https://github.com/cdgyasin-lab/portfolio)"
 RATINGS = {"One": 1, "Two": 2, "Three": 3, "Four": 4, "Five": 5}
+TIMEOUT = 20
 
 
 @dataclass
@@ -34,14 +35,26 @@ class Book:
     url: str
 
 
-def allowed_by_robots(url: str) -> bool:
+def load_robots(session: requests.Session) -> urllib.robotparser.RobotFileParser | None:
+    """Fetch robots.txt once, following RFC 9309.
+
+    200: parse the rules. 404 and other 4xx: no rules, everything allowed.
+    401/403, 5xx or a network error: return None, meaning do not crawl.
+    """
     rp = urllib.robotparser.RobotFileParser()
-    rp.set_url(urljoin(BASE, "robots.txt"))
     try:
-        rp.read()
-    except Exception:
-        return True  # robots.txt unreachable: treat as allowed, as most crawlers do
-    return rp.can_fetch(USER_AGENT, url)
+        resp = session.get(urljoin(BASE, "robots.txt"), timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        print(f"Could not read robots.txt ({exc}). Not crawling.")
+        return None
+    if resp.status_code == 200:
+        rp.parse(resp.text.splitlines())
+    elif resp.status_code in (401, 403) or resp.status_code >= 500:
+        print(f"robots.txt returned {resp.status_code}. Not crawling.")
+        return None
+    else:
+        rp.allow_all = True
+    return rp
 
 
 def parse_price(text: str) -> float:
@@ -72,36 +85,49 @@ def parse_page(html: str, page_url: str) -> list[Book]:
     return books
 
 
-def scrape(pages: int, delay: float) -> list[Book]:
-    session = requests.Session()
+def scrape(pages: int, delay: float, session: requests.Session | None = None) -> list[Book]:
+    """Collect up to `pages` listing pages. Always returns what was collected so far."""
+    session = session or requests.Session()
     session.headers["User-Agent"] = USER_AGENT
     results: list[Book] = []
-    for n in range(1, pages + 1):
-        url = urljoin(BASE, f"catalogue/page-{n}.html")
-        if not allowed_by_robots(url):
-            print(f"Skipped by robots.txt: {url}")
-            break
-        try:
-            resp = session.get(url, timeout=20)
-        except requests.RequestException as exc:
-            print(f"Network error on page {n}: {exc}")
-            break
-        if resp.status_code == 404:
-            print("No more pages.")
-            break
-        if resp.status_code in (403, 429):
-            print(f"Stopped: server returned {resp.status_code}.")
-            break
-        resp.raise_for_status()
-        page_books = parse_page(resp.text, url)
-        print(f"Page {n}: {len(page_books)} items")
-        results.extend(page_books)
-        if n < pages:
-            time.sleep(delay)
+    rp = load_robots(session)
+    if rp is None:
+        return results
+    crawl_delay = rp.crawl_delay(USER_AGENT)
+    if crawl_delay and float(crawl_delay) > delay:
+        print(f"robots.txt asks for {crawl_delay}s between requests. Using that.")
+        delay = float(crawl_delay)
+    try:
+        for n in range(1, pages + 1):
+            url = urljoin(BASE, f"catalogue/page-{n}.html")
+            if not rp.can_fetch(USER_AGENT, url):
+                print(f"Skipped by robots.txt: {url}")
+                break
+            try:
+                resp = session.get(url, timeout=TIMEOUT)
+            except requests.RequestException as exc:
+                print(f"Network error on page {n}: {exc}")
+                break
+            if resp.status_code == 404:
+                print("No more pages.")
+                break
+            if resp.status_code != 200:
+                print(f"Stopped: server returned {resp.status_code} on page {n}.")
+                break
+            page_books = parse_page(resp.text, url)
+            print(f"Page {n}: {len(page_books)} items")
+            results.extend(page_books)
+            if n < pages:
+                time.sleep(delay)
+    except KeyboardInterrupt:
+        print("Interrupted. Saving what was collected.")
     return results
 
 
 def save(books: list[Book], out: str) -> None:
+    if not books:
+        print("Nothing collected, no files written.")
+        return
     rows = [asdict(b) for b in books]
     with open(f"{out}.csv", "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=list(Book.__dataclass_fields__))

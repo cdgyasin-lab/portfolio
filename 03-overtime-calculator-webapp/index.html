@@ -29,6 +29,7 @@
 </head>
 <body>
 <main>
+  <p style="margin:0 0 16px"><a href="../" style="color:var(--accent)">← Back to portfolio</a></p>
   <h1>Overtime Pay Calculator</h1>
   <p class="sub">Calculates overtime pay under Indonesian Government Regulation (PP) 35/2021, Article 31 to 32. Demo project.</p>
 
@@ -81,6 +82,7 @@
       <tfoot><tr><th colspan="3">Total</th><th class="num" id="recapTotal">Rp 0</th></tr></tfoot>
     </table>
     <button id="csv" type="button" class="secondary">Download CSV</button>
+    <button id="clear" type="button" class="secondary">Clear recap</button>
   </section>
 
   <p class="note">Rules applied. Hourly wage is 1/173 of monthly wage. Working day overtime pays 1.5x for the first hour and 2x for each following hour. Rest day or holiday overtime pays 2x for hours 1 to 8, 3x for hour 9, 4x for hours 10 to 11 on a 5 day pattern, and 2x for hours 1 to 7, 3x for hour 8, 4x for hours 9 to 11 on a 6 day pattern. This tool does not cover the shortest working day rule, special sectors, or tax. Verify against current regulation and company policy before payroll use.</p>
@@ -91,6 +93,7 @@
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
   const recap = [];
+  const dayLabel = (t) => (t === "work" ? "Working day" : "Rest day/holiday");
 
   function parseWage(text) {
     const digits = String(text).replace(/[^0-9]/g, "");
@@ -155,7 +158,7 @@
       const tr = document.createElement("tr");
       const name = document.createElement("td"); name.textContent = r.name; // textContent prevents HTML injection
       tr.appendChild(name);
-      tr.insertAdjacentHTML("beforeend", "<td>" + (r.dayType === "work" ? "Working day" : "Rest day/holiday") +
+      tr.insertAdjacentHTML("beforeend", "<td>" + dayLabel(r.dayType) +
         "</td><td class='num'>" + r.hours + "</td><td class='num'>" + fmt(r.total) + "</td>");
       tb.appendChild(tr);
     });
@@ -168,20 +171,33 @@
   });
   $("calc").addEventListener("click", () => { const r = compute(); if (r) render(r); });
   $("add").addEventListener("click", () => { const r = compute(); if (r) { render(r); recap.push(r); renderRecap(); } });
+  $("clear").addEventListener("click", () => { recap.length = 0; renderRecap(); });
+
+  // Quote every field; prefix text that Excel would run as a formula (=, +, -, @) with an apostrophe.
+  function csvCell(value) {
+    let s = String(value);
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  function buildCsv(rows) {
+    const lines = [["Employee", "Day type", "Hours", "Pay (IDR)"].map(csvCell).join(",")];
+    rows.forEach((r) => lines.push([r.name, dayLabel(r.dayType), r.hours, Math.round(r.total)].map(csvCell).join(",")));
+    return lines.join("\r\n");
+  }
+
   $("csv").addEventListener("click", () => {
-    const esc = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const lines = [["Employee", "Day type", "Hours", "Pay (IDR)"].map(esc).join(",")];
-    recap.forEach((r) => lines.push([r.name, r.dayType, r.hours, Math.round(r.total)].map(esc).join(",")));
-    const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    if (!recap.length) { $("err").textContent = "The recap is empty. Use Add to recap first."; return; }
+    const blob = new Blob(["﻿" + buildCsv(recap)], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "overtime-recap.csv";
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
   // expose for tests
-  window.__overtime = { multiplier, parseWage };
+  window.__overtime = { multiplier, parseWage, csvCell, buildCsv };
 })();
 </script>
 </body>
